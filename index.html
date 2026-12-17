@@ -1128,6 +1128,13 @@ function autoPayment(it,m){
 }
 function payment(it,m){ if(!active(m)) return 0; const o=it.overrides?.[m]; if(o!=null&&o!=="") return num(o); return autoPayment(it,m); }
 const reserve=(it,m)=>active(m)?num(it.reserve?.[m]):0;
+/* Changing "Amount per payment" applies from one month on (owner, 17 Dec 2026: planning 2027 changed 2026). Default = the month being
+   viewed; months before it that followed the old amount get it written in (overrides), so they don't move. amtOrig = the amount before this edit. */
+let amtFrom={}, amtOrig={};
+const amtFromOf=id=>{ const v=amtFrom[id]||selMonth||nowM; return v<config.startMonth?config.startMonth:v; };
+function amtKeep(it,nv){ if(!(it.id in amtOrig)) amtOrig[it.id]=num(it.amount); const F=amtFromOf(it.id), old={...it,amount:amtOrig[it.id]}, nw={...it,amount:nv};
+  it.overrides=it.overrides||{}; range(config.startMonth,addM(F,-1)).forEach(m=>{ if(!active(m)) return; const o=it.overrides[m]; if(o!=null&&o!=="") return;
+    const a=autoPayment(old,m); if(a!==autoPayment(nw,m)) it.overrides[m]=a; }); }
 const annual=it=>num(it.amount)*(PPY[it.freq]??0);
 const suggested=it=>Math.ceil(annual(it)/12/100)*100;
 /* pay cycle: budget month B covers [start, end] and is funded by payslip month payMonthFor(B) */
@@ -4170,6 +4177,7 @@ function renderItem(it,ms,bodyOnly){
       <label class="f">Category<select data-f="wallet" data-id="${it.id}" id="w-${it.id}">${walletNames().map(n=>`<option ${n===it.wallet?"selected":""}>${esc(n)}</option>`).join("")}${walletNames().includes(it.wallet)?"":`<option selected>${esc(it.wallet)}</option>`}</select></label>
       <label class="f">Frequency<select data-f="freq" data-id="${it.id}" id="f-${it.id}">${Object.keys(FREQ).map(f=>`<option value="${f}" ${f===it.freq?"selected":""}>${f==="Keep (no payout)"?"Keep (no payout) – savings":f}</option>`).join("")}</select></label>
       <label class="f">Amount per payment (฿)<input class="num" inputmode="decimal" data-f="amount" data-id="${it.id}" id="a-${it.id}" value="${num(it.amount)||""}"></label>
+      ${FREQ[it.freq]!==null?`<label class="f">${L2("A new amount starts in","จำนวนใหม่เริ่มเดือน")}<input type="month" data-amtfrom="${it.id}" id="af-${it.id}" value="${amtFromOf(it.id)}" min="${config.startMonth}"><span class="small muted">${L2(`Months before ${mLabel(amtFromOf(it.id))} keep their amounts.`,`เดือนก่อน ${mLabel(amtFromOf(it.id))} ใช้จำนวนเดิม`)}</span></label>`:""}
       <label class="f">First due month<input type="month" data-f="due" data-id="${it.id}" id="d-${it.id}" value="${esc(it.due||"")}"></label>
       <label class="f">End month (optional)<input type="month" data-f="end" data-id="${it.id}" id="e-${it.id}" value="${esc(it.end||"")}"></label>
       ${it.freq==="One-off"?`<label class="f">${L2("Goal","เป้าหมาย")}<span class="row" style="gap:6px;min-height:38px"><input type="checkbox" data-goal="${it.id}" ${it.goal?"checked":""} style="width:18px;height:18px"> ${L2("Show in Goals","แสดงในเป้าหมาย")}</span></label>`:""}
@@ -5921,7 +5929,8 @@ document.addEventListener("input",e=>{
   if(e.target.dataset.afw!==undefined){ const a=afCfg(), n=e.target.dataset.afw; if(n==="__unalloc") a.unalloc=e.target.checked; else { a.wallets=a.wallets.filter(x=>x!==n); if(e.target.checked) a.wallets.push(n); } saveConfig(); render(); return; }
   if(e.target.id==="fundCode"){ fundSuggest(); return; }
   const t=e.target, id=t.dataset.id;
-  if(t.dataset.f&&items[id]){const it=items[id], f=t.dataset.f; it[f]=f==="amount"?num(t.value):t.value; if(["due","end","amount"].includes(f)) it.assumed=false; saveItem(it); (t.tagName==="SELECT"||t.type==="month")?render():softRender(); return;}
+  if(t.dataset.amtfrom!==undefined){ if(t.value) amtFrom[t.dataset.amtfrom]=t.value; return; }
+  if(t.dataset.f&&items[id]){const it=items[id], f=t.dataset.f; if(f==="amount") amtKeep(it,num(t.value)); it[f]=f==="amount"?num(t.value):t.value; if(["due","end","amount"].includes(f)) it.assumed=false; saveItem(it); (t.tagName==="SELECT"||t.type==="month")?render():softRender(); return;}
   if(t.dataset.r&&items[id]){const it=items[id]; it.reserve=it.reserve||{}; if(t.value==="") delete it.reserve[t.dataset.r]; else it.reserve[t.dataset.r]=num(t.value); saveItem(it); softRender(); return;}
   if(t.dataset.p&&items[id]){const it=items[id]; it.overrides=it.overrides||{}; if(t.value==="") delete it.overrides[t.dataset.p]; else it.overrides[t.dataset.p]=num(t.value); saveItem(it); softRender(); return;}
   if(t.id==="planSearch"){planQuery=t.value; render(); return;}
@@ -5974,6 +5983,7 @@ document.addEventListener("input",e=>{
   if(t.dataset.wa){const m=t.dataset.m, y=m.slice(0,4); if(wealth[y]?.auto?.[m]) delete wealth[y].auto[m][t.dataset.wa]; if(wealth[y]?.fauto?.[m]) delete wealth[y].fauto[m][t.dataset.wa]; if(wealth[y]?.cauto?.[m]) delete wealth[y].cauto[m][t.dataset.wa]; wealth[y]=wealth[y]||{months:{}}; setTimeout(()=>{ if(isDebtAcc(t.dataset.wa)){ memo=new Map(); writeEst(t.dataset.wa,m); } },0); wealth[y].months=wealth[y].months||{}; const o=wealth[y].months[m]=wealth[y].months[m]||{}; if(t.value.trim()==="") delete o[t.dataset.wa]; else o[t.dataset.wa]=num(t.value); saveW(y); softRender(); return;}
   if(t.dataset.wopen!=null){config.wallets[+t.dataset.wopen].opening=num(t.value); saveConfig(); softRender(); return;}
   if(t.dataset.wgroup!=null){config.wallets[+t.dataset.wgroup].group=t.value; saveConfig(); render(); return;}
+  if(t.dataset.f==="amount"&&t.dataset.id) delete amtOrig[t.dataset.id]; /* the next edit starts from the amount now saved */
   if(t.dataset.acctype){const a=config.accounts.find(x=>x.id===t.dataset.acctype); if(a){a.type=t.value; saveConfig(); render();} return;}
   if(t.dataset.accname){const a=config.accounts.find(x=>x.id===t.dataset.accname); if(a){a.name=t.value; saveConfig();} return;}
   if(t.id==="cfgPvd"){config.pvdRate=num(t.value)/100; saveConfig(); return;}
@@ -6024,7 +6034,7 @@ document.addEventListener("submit",e=>{
     if(!config.groups.includes(g)) config.groups.push(g);
     config.wallets.push({name,group:g,opening:num($("#catOpen").value)}); saveConfig(); catFormOpen=false; lastCat=name; render(); return;
   }
-  if(f.id==="meForm"){ const m=selMonth; spSaved(m); if(!SAMPLE) qsEv("month_end_saved",{first:!Object.keys(config.checkin||{}).length}); memo=new Map(); let n=0; Object.keys(meDraft).forEach(k=>{ if(k.startsWith(m+"|")) delete meDraft[k]; });
+  if(f.id==="meForm"){ const m=selMonth; if(m>nowM){ toastMsg(L2(`${mLabel(m)} hasn't started yet. Do its check-in when it ends.`,`${mLabel(m)} ยังไม่เริ่ม ทำสรุปสิ้นเดือนเมื่อเดือนนี้จบ`)); return; } spSaved(m); if(!SAMPLE) qsEv("month_end_saved",{first:!Object.keys(config.checkin||{}).length}); memo=new Map(); let n=0; Object.keys(meDraft).forEach(k=>{ if(k.startsWith(m+"|")) delete meDraft[k]; });
     const ckMap={...(config.checked?.[m]||{})}; f.querySelectorAll("[data-mechk]").forEach(c=>{ if(c.checked) ckMap[c.dataset.mechk]=true; else delete ckMap[c.dataset.mechk]; }); config.checked={...(config.checked||{}),[m]:ckMap};
     f.querySelectorAll("[data-me]").forEach(inp=>{ let v=inp.value.trim(); const w=inp.dataset.me; if(inp.dataset.kind==="inv"){ if(v===""&&ckMap[w]) v="0"; if(v!=="") v=String(r2(num(inp.dataset.avail)-num(v))); } if(v==="") return; memo=new Map();
       if(inp.dataset.kind!=="debt"&&!ckMap[w]) return;
@@ -6094,7 +6104,10 @@ function startLocal(seed){
   if(seed&&!config){config=seed; tab="income"; saveLocal();}
   normalize(); setSync("This browser only"); render();
 }
-function normalize(){ if(!config) return; if(toolsMigrate()&&!SAMPLE) setTimeout(()=>{ if(config) saveConfig(); },0); syncNow(); Object.values(config.salary||{}).forEach(p=>(p.allowances||[]).forEach(a=>{ if(a.kind==="other"&&/^donation$|^เงินบริจาค$/i.test(String(a.name||"").trim())) a.kind="don"; })); /* "Donation" was a plain allowance before the 10% cap */ config.income=config.income||{}; config.wallets=config.wallets||[]; config.groups=config.groups||[]; config.accounts=config.accounts||[]; if(!config.startMonth) config.startMonth=nowM; }
+function normalize(){ if(!config) return; if(toolsMigrate()&&!SAMPLE) setTimeout(()=>{ if(config) saveConfig(); },0); syncNow();
+  { /* empty Month-end saves for months that hadn't started (pressed Save on a future month) are dropped (owner, 17 Dec 2026) */ let drop=0;
+    Object.keys(config.checkin||{}).forEach(m=>{ const c=config.checked?.[m]; if(m>nowM&&(!c||!Object.keys(c).length)){ delete config.checkin[m]; if(config.checked) delete config.checked[m]; drop++; } });
+    if(drop&&!SAMPLE) setTimeout(()=>{ if(config) saveConfig(); },0); } Object.values(config.salary||{}).forEach(p=>(p.allowances||[]).forEach(a=>{ if(a.kind==="other"&&/^donation$|^เงินบริจาค$/i.test(String(a.name||"").trim())) a.kind="don"; })); /* "Donation" was a plain allowance before the 10% cap */ config.income=config.income||{}; config.wallets=config.wallets||[]; config.groups=config.groups||[]; config.accounts=config.accounts||[]; if(!config.startMonth) config.startMonth=nowM; }
 
 /* ---------- installable app: the service worker keeps the app shell for offline (never /api or Google data) ---------- */
 const A2HS_STANDALONE=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;

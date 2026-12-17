@@ -369,6 +369,11 @@ amount) so a re-run never pays twice. Admin › Partners shows member referrals 
   move), ↳ balance (`balRow`, only build-up categories `isBuildCat`: Saving/Investment groups, keep, sinking/emergency, goals,
   non-monthly items; hidden when always 0; bold = checked in, grey = plan).
   "Show details / Hide details" button above the table hides all ↳ lines (`ovDetail`, `bp_ovdet` per device, on by default).
+- **A new amount starts in** (item editor, next to "Amount per payment"; owner, 17 Dec 2026: "I revise my 2027 plan but it also affects
+  2026"): a changed amount applies from one month on, by default the month being viewed (`amtFromOf`, box `data-amtfrom`); months before it
+  that followed the old amount get the old Cash out written in as their own number (`amtKeep`, overrides; `amtOrig` = the amount before
+  this edit, reset on change). Set-asides were never touched by the amount. Month-end can't be saved for a month that hasn't started
+  (toast), and empty saves for future months are dropped in `normalize`.
 - New monthly items (+ Add item, quick-add) start in the month being planned (`newItemFrom`: `selMonth`/`nowM` when after the
   budget start → `it.due`), so they never put Cash out into months that are over. Clearing a Cash out box = back to automatic; 0 = none.
 - Bills ahead (Plan top + Dashboard): next 12 months of all Cash out vs what each category will have set aside; one note
