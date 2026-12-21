@@ -362,8 +362,9 @@ amount) so a re-run never pays twice. Admin › Partners shows member referrals 
   is saved). The sample has 4 checked-in months (food rising, transport easing) so the card shows its story.
 - Kept after card bills (Overview row under Cumulative kept, and a Month-end KPI next to Total money you have): cumulative
   kept − what's still owed on cards (`cardDebtAt`/`cardOwedAt`: Net worth balance up to this month WITHOUT 0% installment parts,
-  which count only by their monthly payment; later months: + usual card spending (`cardSpendAvg`, average of up to 3 recent
-  checked-in months; off with `config.cardFc=false`, "My plan already covers it") − the plan's card payments less the installment part). The
+  which count only by their monthly payment; later months: − the plan's card payments less the installment part, never below 0;
+  usual card spending (`cardSpendAvg`, average of up to 3 recent checked-in months) is added ONLY when the person switches it on
+  (`config.cardFc === true`, "Count my usual card spending"; owner, 21 Dec 2026: it added ฿31,764.73 a month the plan doesn't have). The
   installment left is shown as a note. Shown only when a card has a balance. Cumulative kept itself = Total money you have (cash basis).
 - Overview monthly table, per category: set aside, ↳ spent, ↳ moved in / out (`moveRow`, any category, only when there is a
   move), ↳ balance (`balRow`, only build-up categories `isBuildCat`: Saving/Investment groups, keep, sinking/emergency, goals,
