@@ -5188,7 +5188,7 @@ const accPaidPC=(acc,m)=>sum((config.cardPays||[]).filter(p=>p.card===acc&&budge
 function accPaid(acc,m){ return r2(accPaidDP(acc,m)+accPaidPC(acc,m)); }
 /* A part's balance is what's owed when it was typed (asOf month). Payments already recorded that month (paidAt) are in it, so only
    later payments come off (owner, 17 Dec 2026: typed 33,322 after paying 5,000 and the 5,000 came off again). */
-function partBal(acc,p,m){ const key=acc+":"+p.id; let b=num(p.bal); Object.keys(config.debtPays||{}).forEach(k=>{ if(k<m&&(!p.asOf||k>=p.asOf)) b-=num(config.debtPays[k]?.[key])-(k===p.asOf?num(p.paidAt):0); }); return Math.max(0,r2(b)); }
+function partBal(acc,p,m){ const key=acc+":"+p.id; let b=num(p.bal); Object.keys(config.debtPays||{}).forEach(k=>{ if(k<m&&(!p.asOf||k>=p.asOf)) b-=k===p.asOf?Math.max(0,num(config.debtPays[k]?.[key])-num(p.paidAt)):num(config.debtPays[k]?.[key]); /* a payment lowered after typing never raises the typed balance (owner, 21 Dec 2026) */ }); return Math.max(0,r2(b)); }
 /* Cards and loans in Net worth hold what's owed AFTER that month's payments: the month-end balance, and for this month
    the latest one typed. A month nobody typed is estimated from the month before: + interest + new card spending − payments. */
 const isDebtAcc=acc=>{ const A=(config.accounts||[]).find(x=>x.id===acc); return !!A&&(PAYOFF_TYPES.includes(A.type)||LOAN_TYPES.includes(A.type)); };

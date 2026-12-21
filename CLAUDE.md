@@ -320,6 +320,7 @@ amount) so a re-run never pays twice. Admin › Partners shows member referrals 
   never gets extra money (owner, 16 Nov 2026: 54,000 at 5,400/month must take 10 months); spare budget goes to the other debts. A 0% part with no
   installment typed is treated like any debt. A part's typed balance (`bal`, stamped `asOf` = this month) is what's owed
   when typed: payments already recorded that month (`paidAt`, saved when typing) are in it, so `partBal` only takes off later payments
+  (and a payment for that month lowered after typing never raises the typed balance: max(0, paid − paidAt); owner, 21 Dec 2026)
   (owner, 17 Dec 2026: 33,322 typed after paying 5,000 lost the 5,000 again, and the minimum check showed a ฿5,061 "not in an installment" part).
   The minimum line reads "installment ฿X + 10% of the ฿Y not in an installment".
 - What was paid on a card (`accPaid` = `accPaidDP` + `accPaidPC`): `config.debtPays[m]` for the card and its split parts that still exist,
