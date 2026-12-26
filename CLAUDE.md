@@ -323,6 +323,11 @@ amount) so a re-run never pays twice. Admin › Partners shows member referrals 
   (and a payment for that month lowered after typing never raises the typed balance: max(0, paid − paidAt); owner, 21 Dec 2026)
   (owner, 17 Dec 2026: 33,322 typed after paying 5,000 lost the 5,000 again, and the minimum check showed a ฿5,061 "not in an installment" part).
   The minimum line reads "installment ฿X + 10% of the ฿Y not in an installment".
+- **+ Add a card** (Credit cards page, top right and in the Card pay-off plan header; owner, 26 Dec 2026: "how can I add a new credit card?"):
+  form `cardAddForm` (card name, owe now for this month, "Paid from category": a new category with the card's name in the card group, or an
+  existing one, unlinked card categories first) → the Credit card account, its balance in Net worth for `nowM` (`writeEst` for later months)
+  and `payoff.map[acc] = category`, with Undo. Same result as Net worth › Add account (type Credit card) + Plan category. Opening it unfolds
+  the Card pay-off plan section.
 - What was paid on a card (`accPaid` = `accPaidDP` + `accPaidPC`): `config.debtPays[m]` for the card and its split parts that still exist,
   plus Credit cards › Pay card records (`config.cardPays`). A payment stored for a part that was removed later is ignored (owner, 19 Nov
   2026: Nov paid 5,000 counted as 10,000 after the KTC installment part was set up again), and removing a part (`poPartDel`) moves its

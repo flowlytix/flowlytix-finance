@@ -964,7 +964,7 @@ const STARTER={
 let db=null, mode="loading", base="", localKey="bp2_local";
 let config=null, items={}, txm={}, wealth={};
 let tab="dashboard", view="month", selYear=null, selMonth=null; let ovOpen=new Set(); let goPro=false;
-let balForm=null, planQuery="", planGroup="All", collapsedGroups=new Set(); let whatIf=0, lastView=""; let openItems=new Set(), armed=null, catFormOpen=false, accFormOpen=false,moveOpen=false, lastCat="", lastCard="", lastTxDate=""; let pendingImport=null; let salDetail=false; try{salDetail=localStorage.getItem("bp_saldetail")==="1";}catch(e){}
+let balForm=null, planQuery="", planGroup="All", collapsedGroups=new Set(); let whatIf=0, lastView=""; let openItems=new Set(), armed=null, catFormOpen=false, accFormOpen=false, cardAddOpen=false,moveOpen=false, lastCat="", lastCard="", lastTxDate=""; let pendingImport=null; let salDetail=false; try{salDetail=localStorage.getItem("bp_saldetail")==="1";}catch(e){}
 const loaded={cfg:false,items:false,tx:false,wealth:false};
 const $=s=>document.querySelector(s);
 const app=$("#app");
@@ -4326,9 +4326,21 @@ function poCat(po,d){ const map=po.map||{}; if(map[d.id]&&walletOf(map[d.id])) r
 const poOn=(po,d)=>!(po.skip||{})[d.id];
 /* where an Owed now figure comes from: the person's own number, or the latest Net worth month (Month-end Owe now, typed or estimated) */
 const poSrc=d=>d.typed?L2("typed by you","คุณพิมพ์เอง"):d.lpM?L2(`from ${mLabel(d.lpM)}`,`จาก ${mLabel(d.lpM)}`):"";
+/* + Add a card (owner, 26 Dec 2026: "how can I add a new credit card?"): makes the Credit card account (Net worth), its balance for this
+   month and the link to the category that pays it, in one go. Same result as Net worth › Add account (type Credit card) + Plan category. */
+function cardAddForm(){ if(!cardAddOpen) return ""; const linked=new Set(cardAccs().map(a=>catForCardAcc(a.id)).filter(Boolean));
+  const free=walletNames().filter(n=>!linked.has(n)), debtFree=free.filter(isDebtCat), other=free.filter(n=>!isDebtCat(n));
+  const opt=n=>`<option value="${esc(n)}">${esc(n)}</option>`;
+  return `<form class="panel pad fields" id="cardAddForm" style="align-items:end">
+    <label class="f">${L2("Card name","ชื่อบัตร")}<input id="caName" placeholder="${esc(L2("e.g. UOB Card","เช่น บัตร UOB"))}" required autocomplete="off"></label>
+    <label class="f">${L2(`Owe now, ${mLabel(nowM)} (฿)`,`ยอดค้างตอนนี้ ${mLabel(nowM)} (฿)`)}<input id="caOwe" class="num" inputmode="decimal" placeholder="0"></label>
+    <label class="f">${L2("Paid from category","จ่ายจากหมวด")}<select id="caCat"><option value="__new" ${debtFree.length?"":"selected"}>${L2("A new category with the card's name","หมวดใหม่ชื่อเดียวกับบัตร")}</option>${debtFree.length?`<optgroup label="${esc(L2("Card categories","หมวดบัตร"))}">${debtFree.map((n,i)=>`<option value="${esc(n)}" ${i===0?"selected":""}>${esc(n)}</option>`).join("")}</optgroup>`:""}${other.length?`<optgroup label="${esc(L2("Other categories","หมวดอื่น"))}">${other.map(opt).join("")}</optgroup>`:""}</select></label>
+    <div class="row"><button class="btn pri" type="submit">${L2("Add card","เพิ่มบัตร")}</button><button class="btn ghost" type="button" data-act="cardAddOpen">${L2("Cancel","ยกเลิก")}</button></div>
+    <p class="hint" id="caErr" hidden style="color:var(--warn);flex-basis:100%;margin:0"></p>
+    <p class="hint" style="flex-basis:100%;margin:0">${L2("The card shows here, in Net worth and in Month-end › Credit card payments. Add its interest rate and minimum below.","บัตรจะแสดงที่นี่ ในหน้าความมั่งคั่ง และในสรุปสิ้นเดือน › การจ่ายบัตรเครดิต ใส่ดอกเบี้ยและยอดขั้นต่ำได้ด้านล่าง")}</p></form>`; }
 function payoffSection(){
   const {po,start,debts,budget,budgetSet,strategy}=payoffInputs();
-  let h=`<div class="row"><h2>Card pay-off plan</h2><span class="spacer"></span><span class="hint">Credit cards. Home, car and personal loans are on the Loans page.</span></div>`;
+  let h=`<div class="row"><h2>Card pay-off plan</h2><span class="spacer"></span><span class="hint">Credit cards. Home, car and personal loans are on the Loans page.</span>${cardAddOpen?"":`<button class="btn sm pri" type="button" data-act="cardAddOpen">${L2("+ Add a card","+ เพิ่มบัตร")}</button>`}</div>`+cardAddForm();
   if(!debts.length) return h+`<div class="panel empty small">Add a credit card or loan above (type <b>Credit card</b>, <b>Car loan</b> or <b>Other loan</b>) and enter what you owe. Then plan how to pay it off here.</div>`;
   const sumMin=sum(debts.map(d=>d.min)), owed=sum(debts.map(d=>d.bal)), monthInt=sum(debts.map(d=>d.bal*d.rate/1200));
   h+=`<div class="panel pad fields" style="align-items:end">
@@ -5328,7 +5340,7 @@ const meSavedAt=t=>{ const d=new Date(+t); if(!+t||isNaN(d)) return ""; const th
   return th?`${d.getDate()} ${MN_TH[d.getMonth()]} ${d.getFullYear()+543} ${hm}`:`${d.getDate()} ${MN[d.getMonth()]} ${d.getFullYear()}, ${hm}`; };
 function renderDebt(){
   const {po,start,debts,budget,strategy}=payoffInputs(); const owed=debts.filter(d=>d.bal>0.5); const sumMin=sum(debts.map(d=>d.min));
-  let h=`<div class="section">${periodBar()}${debtPaySection()}<div class="row"><h2>Credit card pay-off</h2><span class="spacer"></span><span class="hint">Compares ways to pay off your cards and loans, so you can choose with the numbers in front of you.</span></div>`;
+  let h=`<div class="section">${periodBar()}${cardAddOpen?"":`<div class="row" style="justify-content:flex-end;margin:0 0 8px"><button class="btn sm pri" type="button" data-act="cardAddOpen">${L2("+ Add a card","+ เพิ่มบัตร")}</button></div>`}${debtPaySection()}<div class="row"><h2>Credit card pay-off</h2><span class="spacer"></span><span class="hint">Compares ways to pay off your cards and loans, so you can choose with the numbers in front of you.</span></div>`;
   const _g0=h.length;
   const B=Math.max(budget,sumMin);
   if(owed.length&&B>0){
@@ -5635,6 +5647,7 @@ document.addEventListener("click",e=>{
   if(act==="catForm"){catFormOpen=!catFormOpen; render(); if(catFormOpen) setTimeout(()=>$("#catName")?.focus(),20); return;}
   if(act==="moveOpen"){moveOpen=!moveOpen; render(); if(moveOpen) setTimeout(()=>$("#mvAmt")?.focus(),20); return;}
   if(act==="delMove"){const m=t.dataset.m; config.moves=config.moves||{}; const x=(config.moves[m]||[]).find(x=>x.id===t.dataset.id); if(x&&x.fx){ if(x.fx.to){ if(x.to===SAL) salUsedAdd(m,-num(x.amt)); else addAdjTx(x.to,m,-num(x.amt)); } if(x.fx.from){ if(x.from===SAL) salUsedAdd(m,num(x.amt)); else addAdjTx(x.from,m,num(x.amt)); } } config.moves[m]=(config.moves[m]||[]).filter(x=>x.id!==t.dataset.id); if(!config.moves[m].length) delete config.moves[m]; memo=new Map(); saveConfig(); render(); return;}
+  if(act==="cardAddOpen"){cardAddOpen=!cardAddOpen; if(cardAddOpen){ foldState["debt:Card pay-off plan"]=0; foldSave(); } render(); if(cardAddOpen) setTimeout(()=>{ const i=$("#caName"); if(i){ i.focus(); i.scrollIntoView({block:"center"}); } },30); return;}
   if(act==="accForm"){accFormOpen=!accFormOpen; render(); if(accFormOpen) setTimeout(()=>$("#accName")?.focus(),20); return;}
   if(act==="addItem"||act==="addItemTo"){const nid="i"+uid(); const w=act==="addItemTo"?t.dataset.w:($("#newWallet")?.value||walletNames()[0]||""); lastCat=w;
     const gw=walletOf(w)?.group; items[nid]={id:nid,name:"New item",wallet:w,freq:gw==="Saving"?"Keep (no payout)":"Monthly",amount:0,due:newItemFrom(),end:"",reserve:{},overrides:{},note:"",order:Date.now()};
@@ -6055,6 +6068,21 @@ document.addEventListener("submit",e=>{
     const si=f.querySelector("[data-sal]"); if(si&&si.value.trim()!==""){ memo=new Map(); const used=r2(salBefore(m)-num(si.value)); config.salUsed={...(config.salUsed||{})}; if(Math.abs(used)<0.005) delete config.salUsed[m]; else config.salUsed[m]=used; }
     config.checkin={...(config.checkin||{}),[m]:Date.now()}; saveConfig(); memo=new Map(); catRecalc(m); render(); toastMsg(n?`Saved. ${n} categor${n===1?"y":"ies"} adjusted.`:"Saved. Everything matched."); return;}
   if(f.id==="balFormEl"){const w=f.dataset.w, m=$("#balM").value, v=$("#balV").value.trim(); if(v!==""){ memo=new Map(); addAdjTx(w,m,availW(w,m)-num(v)); memo=new Map(); catRecalc(m); } balForm=null; render(); return;}
+  if(f.id==="cardAddForm"){ const err=$("#caErr"), fail=t=>{ err.textContent=t; err.hidden=false; };
+    const name=($("#caName").value||"").trim(); if(!name){ $("#caName").focus(); return; }
+    if((config.accounts||[]).some(a=>a.name.trim().toLowerCase()===name.toLowerCase())) return fail(L2(`You already have an account called “${name}”. Pick another name.`,`มีบัญชีชื่อ “${name}” อยู่แล้ว ตั้งชื่ออื่น`));
+    const sel=$("#caCat").value, owe=$("#caOwe").value.trim(), id="a"+uid(), y=nowM.slice(0,4); let cat=sel, made=null;
+    if(sel==="__new"){ cat=name; if(!walletOf(cat)){ const cg=config.wallets.find(w=>isDebtCat(w.name)&&catForCardAcc&&cardAccs().some(a=>catForCardAcc(a.id)===w.name))?.group
+        ||config.groups.find(g=>/card|loan|debt|บัตร|หนี้/i.test(g))||"Credit Card & Loan"; if(!config.groups.includes(cg)) config.groups.push(cg);
+        made={name:cat,group:cg,opening:0}; config.wallets.push(made); } }
+    config.accounts=config.accounts||[]; config.accounts.push({id,name,type:"Credit card"});
+    config.payoff=config.payoff||{}; config.payoff.map={...(config.payoff.map||{}),[id]:cat};
+    if(owe!==""){ wealth[y]=wealth[y]||{months:{}}; wealth[y].months=wealth[y].months||{}; const o=wealth[y].months[nowM]=wealth[y].months[nowM]||{}; o[id]=num(owe); saveW(y); memo=new Map(); writeEst(id,nowM); }
+    saveConfig(); memo=new Map(); cardAddOpen=false; render();
+    toastMsg(L2(`Added ${name}${owe!==""?` (owe ${baht(num(owe))})`:""}, paid from ${cat}.`,`เพิ่ม ${name}${owe!==""?` (ค้าง ${baht(num(owe))})`:""} จ่ายจากหมวด ${cat}`),()=>{
+      config.accounts=(config.accounts||[]).filter(a=>a.id!==id); if(config.payoff?.map) delete config.payoff.map[id]; if(made) config.wallets=config.wallets.filter(w=>w.name!==made.name);
+      Object.values(wealth).forEach(W=>Object.values(W?.months||{}).forEach(o=>{ if(o) delete o[id]; })); Object.keys(wealth).forEach(saveW); saveConfig(); memo=new Map(); render(); });
+    return; }
   if(f.id==="accForm"){
     const name=($("#accName").value||"").trim(); if(!name){$("#accName").focus(); return;}
     config.accounts=config.accounts||[]; config.accounts.push({id:"a"+uid(),name,type:$("#accType").value}); saveConfig(); accFormOpen=false; render(); return;
